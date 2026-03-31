@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lecturas Fedex</title>
+<style>
+body { font-family: Arial; padding: 10px; }
+table { width: 100%; border-collapse: collapse; font-size:12px;}
+td, th { border: 1px solid #ccc; padding: 4px; }
+tr:hover { background: #f0f0f0; cursor: pointer; }
+#form { margin-top: 10px; padding: 10px; border: 1px solid #aaa; }
+input { width: 100%; margin-bottom: 6px; padding: 6px; }
+button { padding: 10px; width: 100%; margin-top:5px;}
+</style>
+</head>
+<body>
+
+<h2>Lecturas de Medidores</h2>
+<input type="file" id="fileInput" accept=".xlsx" />
+
+<table id="table"></table>
+
+<div id="form" style="display:none;">
+<h3>Detalle</h3>
+<div id="detalle"></div>
+
+<label>Lectura</label>
+<input id="lectura" type="number"/>
+
+<label>Código</label>
+<input id="codigo"/>
+
+<label>Observación</label>
+<input id="observacion"/>
+
+<button onclick="guardar()">Guardar</button>
+<button onclick="siguiente()">Siguiente</button>
+</div>
+
+<button onclick="exportar()">Exportar Excel</button>
+
+<script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
+<script>
+let data = [];
+let selectedIndex = null;
+let fileName = "archivo";
+
+document.getElementById('fileInput').addEventListener('change', function(e){
+    fileName = e.target.files[0].name.replace(".xlsx","");
+    const reader = new FileReader();
+    reader.onload = function(e){
+        const wb = XLSX.read(e.target.result, {type:'binary'});
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        data = XLSX.utils.sheet_to_json(ws);
+        renderTable();
+    };
+    reader.readAsBinaryString(e.target.files[0]);
+});
+
+function renderTable(){
+    let table = document.getElementById("table");
+    table.innerHTML = "";
+
+    if(data.length === 0) return;
+
+    let header = "<tr>";
+    Object.keys(data[0]).forEach(k => header += "<th>"+k+"</th>");
+    header += "</tr>";
+    table.innerHTML += header;
+
+    data.forEach((row, i)=>{
+        let tr = "<tr onclick='selectRow("+i+")'>";
+        Object.values(row).forEach(v => tr += "<td>"+(v||"")+"</td>");
+        tr += "</tr>";
+        table.innerHTML += tr;
+    });
+}
+
+function selectRow(i){
+    selectedIndex = i;
+    let row = data[i];
+
+    document.getElementById("form").style.display = "block";
+
+    let detalle = "";
+    Object.keys(row).forEach(k=>{
+        detalle += "<b>"+k+":</b> "+row[k]+"<br>";
+    });
+    document.getElementById("detalle").innerHTML = detalle;
+
+    document.getElementById("lectura").value = row["LECTURA"] || "";
+    document.getElementById("codigo").value = row["CODIGO"] || "";
+    document.getElementById("observacion").value = row["OBSERVACION"] || "";
+}
+
+function guardar(){
+    if(selectedIndex === null) return;
+
+    data[selectedIndex]["LECTURA"] = document.getElementById("lectura").value;
+    data[selectedIndex]["CODIGO"] = document.getElementById("codigo").value;
+    data[selectedIndex]["OBSERVACION"] = document.getElementById("observacion").value;
+
+    renderTable();
+}
+
+function siguiente(){
+    if(selectedIndex === null) return;
+    if(selectedIndex < data.length-1){
+        selectRow(selectedIndex+1);
+    }
+}
+
+function exportar(){
+    let ws = XLSX.utils.json_to_sheet(data);
+    let wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Datos");
+
+    XLSX.writeFile(wb, fileName + "_completo.xlsx");
+}
+</script>
+
+</body>
+</html>
